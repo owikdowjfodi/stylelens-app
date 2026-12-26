@@ -3,6 +3,7 @@ import { Pause, Play } from 'lucide-react'
 import type { RendererProps } from './StageRenderer'
 import type { ParamMap } from '../types/stylelens'
 import { getMergedParams } from '../data/parameters'
+import { CINEMA_SCENES, drawCinemaBackdrop, pickDefaultCinemaScene, type CinemaSceneId } from './cinemaScenes'
 
 export type Context = CanvasRenderingContext2D
 type Draw = (ctx: Context, width: number, height: number, time: number) => void
@@ -11,9 +12,10 @@ export const rad = Math.PI / 180
 
 // One animation clock owns the bitmap, playhead, and slider. React only renders
 // control state, so playback doesn't rebuild the timeline or trigger layout.
-export function CinemaScreen({ draw, label, duration, speed, reducedMotion, children, info }: {
+export function CinemaScreen({ draw, label, duration, speed, reducedMotion, children, info, sceneId, onSceneChange, uiLang }: {
   draw: Draw, label: string, duration?: number, speed?: (t: number) => number,
-  reducedMotion?: boolean, children?: ReactNode, info?: ReactNode
+  reducedMotion?: boolean, children?: ReactNode, info?: ReactNode,
+  sceneId?: CinemaSceneId, onSceneChange?: (id: CinemaSceneId) => void, uiLang?: 'zh' | 'en'
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const scrubber = useRef<HTMLInputElement>(null)
@@ -87,6 +89,20 @@ export function CinemaScreen({ draw, label, duration, speed, reducedMotion, chil
   const scrub = (v: number) => { setPaused(true); seek.current(v) }
   return <div style={{ width: '100%', height: '100%', minHeight: children ? 302 : 215, display: 'flex',
     flexDirection: 'column', color: '#f0f3f6', background: '#0f1114', fontSize: 13, lineHeight: 1.25, fontVariantNumeric: 'tabular-nums' }}>
+    {sceneId && onSceneChange && (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 10px', overflowX: 'auto', background: '#14171d', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+        <span style={{ fontSize: 11, color: '#8f96a3', whiteSpace: 'nowrap', marginRight: 2 }}>{uiLang === 'en' ? 'Set:' : '場景：'}</span>
+        {CINEMA_SCENES.map(s => (
+          <button key={s.id} type="button" onClick={() => onSceneChange(s.id)} style={{
+            border: 0, borderRadius: 999, padding: '3px 9px', fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap',
+            background: sceneId === s.id ? '#0a84ff' : 'rgba(255,255,255,0.07)',
+            color: sceneId === s.id ? '#ffffff' : '#d0d5df',
+          }}>
+            {uiLang === 'en' ? s.en : s.zh}
+          </button>
+        ))}
+      </div>
+    )}
     <div style={{ flex: '1 1 auto', minHeight: 140, position: 'relative' }}>
       <canvas ref={canvas} role="img" aria-label={label} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}/>
     </div>
@@ -208,7 +224,7 @@ function figure(c: Context,x: number,y: number,size: number,reverse: boolean,col
 
 export interface View {
   zoom?: number, farScale?: number, nearScale?: number, farX?: number, nearX?: number, actorX?: number,
-  lift?: number, roll?: number, pan?: number, mirror?: boolean, duo?: boolean, focus?: boolean
+  lift?: number, roll?: number, pan?: number, mirror?: boolean, duo?: boolean, focus?: boolean, sceneId?: CinemaSceneId
 }
 
 // Parallax planes share a vanishing point; x offsets are fractions of picture width.
@@ -229,58 +245,10 @@ export function scene(c: Context,w: number,h: number,p: ParamMap,view: View = {}
   c.rotate(Number(p.dutchTiltDeg)*rad+(view.roll ?? 0))
   c.scale(view.mirror ? -1 : 1,1)
   c.translate(-w/2+(view.pan ?? 0)*w,-h/2)
-  const skyGradient = c.createLinearGradient(0,horizon-h*.72,0,horizon+h*.6)
-  for (const [i,color] of [black,sky,key,shade,black].entries()) skyGradient.addColorStop(i/4,color)
-  c.fillStyle = skyGradient
-  c.fillRect(-2*span,-span,5*span,3*span)
   const sunX = vanishing + far*.21, sunY = horizon - far*.34
-  const glow = c.createRadialGradient(sunX,sunY,0,sunX,sunY,far*.65)
-  glow.addColorStop(0,white)
-  glow.addColorStop(.35,'rgba(255,116,68,' + Number(p.halationBloom) + ')')
-  glow.addColorStop(1,'transparent')
-  c.fillStyle = glow
-  c.fillRect(sunX-far,sunY-far,2*far,2*far)
-  c.fillStyle = white
-  disc(c,sunX,sunY,far*.122)
+  drawCinemaBackdrop(c, view.sceneId ?? 'hk_neon', w, h, vanishing, horizon, far, span, colors, p, view.focus ? blur(15) : 0, anamorphic)
   c.save()
-  if (view.focus) c.filter = 'blur(' + blur(15) + 'px)'
-  // Batch the defocused layer. A filter per window costs hundreds of
-  // temporary surfaces during focus pulls on a high-DPI canvas.
-  const buildings = [new Path2D(), new Path2D()]
-  const windows = [new Path2D(), new Path2D()]
-  const edges = new Path2D()
-  const unit = Math.max(far*.097,w/45)
-  for (let i = Math.floor((-span-vanishing)/unit); i < (w+span-vanishing)/unit; i++) {
-    const x = vanishing + i*unit
-    const roof = horizon - far*(.085 + .21*Math.abs(Math.sin(i*11.75)) + (i%6 === 0 ? .17 : 0))
-    const building = buildings[i%3 === 0 ? 0 : 1]
-    building.rect(x,roof,unit+.5,horizon-roof)
-    building.rect(x+unit*.42,roof-far*.06,unit*.06,far*.06)
-    edges.rect(x+unit*.85,roof,unit*.12,horizon-roof)
-    for (let k=1; k<=4; k++) windows[i%2 === 0 ? 0 : 1].rect(x+unit*.2,roof+unit*.14*k,unit*.46,unit*.05)
-  }
-  c.fillStyle = shade
-  c.fill(buildings[0])
-  c.fillStyle = black
-  c.fill(buildings[1])
-  c.fillStyle = sky
-  c.fill(edges)
-  c.fillStyle = key
-  c.fill(windows[0])
-  c.fillStyle = white
-  c.fill(windows[1])
-  c.restore()
-  c.fillStyle = black
-  c.fillRect(-span,horizon,span*3,span)
-  c.strokeStyle = shade
-  c.lineWidth = 1.2
-  for (let i=-18;i<=18;i++) line(c,vanishing,horizon,vanishing+i*span*.32,horizon+h*1.6)
-  for (let i=0;i<16;i++) {
-    const y = horizon+h*(i/11)**2
-    line(c,-span,y,span*2,y)
-  }
-  c.save()
-  c.globalAlpha *= Number(p.volumetricHaze)
+  c.globalAlpha *= Number(p.volumetricHaze) * 0.85
   c.fillStyle = white
   c.fill(new Path2D('M'+sunX+' '+sunY+'l'+(-span)+' '+h+'h'+span*.6+'Z'))
   const fog = c.createLinearGradient(0,horizon-h*.6,0,horizon+h*.6)
@@ -382,12 +350,14 @@ function guides(c: Context,w: number,h: number,p: ParamMap) {
   c.restore()
 }
 
-export function FramingCanvasRenderer({ entry, params, compareOriginal }: RendererProps) {
+export function FramingCanvasRenderer({ entry, params, compareOriginal, uiLang }: RendererProps) {
   const p = getMergedParams(entry, compareOriginal ? {} : params)
-  return <CinemaScreen label={entry.nameZh} draw={(c,width,height) => picture(c,width,height,p,(w,h) => {
-    scene(c,w,h,p,{ duo:true, focus:true, actorX: p.compositionGuide === 'center_symmetry' ? .5 : .37 })
-    guides(c,w,h,p)
-  })} info={<>
+  const [sceneId, setSceneId] = useState<CinemaSceneId>(() => pickDefaultCinemaScene(entry.id, p))
+  return <CinemaScreen label={uiLang === 'en' ? entry.nameEn : entry.nameZh} sceneId={sceneId} onSceneChange={setSceneId} uiLang={uiLang}
+    draw={(c,width,height) => picture(c,width,height,p,(w,h) => {
+      scene(c,w,h,p,{ duo:true, focus:true, actorX: p.compositionGuide === 'center_symmetry' ? .5 : .37, sceneId })
+      guides(c,w,h,p)
+    })} info={<>
     <strong>{p.shotSize}</strong><span>{p.focalLengthMm} mm</span><span>ƒ/{Number(p.apertureFStop).toFixed(1)}</span>
     <span>{p.colorTempK} K</span><span>{p.aspectRatio}</span>
   </>}/>

@@ -15,6 +15,7 @@ export interface RendererProps {
   params: ParamMap
   reducedMotion?: boolean
   compareOriginal?: boolean
+  uiLang?: 'zh' | 'en'
 }
 
 const renderers = {

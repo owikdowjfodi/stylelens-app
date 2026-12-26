@@ -1,7 +1,8 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { getMergedParams } from '../data/parameters'
 import type { RendererProps } from './StageRenderer'
 import { CinemaScreen, clamp, picture, scene, type Context } from './FramingCanvasRenderer'
+import { pickDefaultCinemaScene, type CinemaSceneId } from './cinemaScenes'
 
 function rate(curve: string,t: number): number {
   const swell = Math.sin(Math.PI*t)**4
@@ -66,8 +67,9 @@ function Tracks({ duration,asl,offset,curve }: { duration:number,asl:number,offs
   </>
 }
 
-export function CinemaTimelineRenderer({ entry, params, reducedMotion, compareOriginal }: RendererProps) {
+export function CinemaTimelineRenderer({ entry, params, reducedMotion, compareOriginal, uiLang }: RendererProps) {
   const p = getMergedParams(entry, compareOriginal ? {} : params)
+  const [sceneId, setSceneId] = useState<CinemaSceneId>(() => pickDefaultCinemaScene(entry.id, p))
   const asl = Number(p.avgShotLengthSec), duration = Math.max(12,asl*2)
   const transition = p.cutTransition
   // A transition change can reuse the previous preset's offset. Give a newly
@@ -111,6 +113,7 @@ export function CinemaTimelineRenderer({ entry, params, reducedMotion, compareOr
           mirror:second, actorX:match ? .5 : .42+x,
           zoom:(match ? 1 : second ? 1.55 : .88)+smash,
           farX:-x*.56+(second ? .12 : 0), nearX:-x*.4, pan:whip,
+          sceneId,
         })
       }
       function overlay(second:boolean,u:number,alpha:number) {
@@ -149,7 +152,7 @@ export function CinemaTimelineRenderer({ entry, params, reducedMotion, compareOr
     c.fillStyle = '#f4f5f7'
     c.fillText('V1 '+(b?'B':'A')+'   A1 '+(audioB?'B':'A'),16,25)
   }
-  return <CinemaScreen label={entry.nameZh} draw={draw} duration={duration} speed={speed} reducedMotion={reducedMotion}
+  return <CinemaScreen label={uiLang === 'en' ? entry.nameEn : entry.nameZh} sceneId={sceneId} onSceneChange={setSceneId} uiLang={uiLang} draw={draw} duration={duration} speed={speed} reducedMotion={reducedMotion}
     info={<><span>{String(transition).replaceAll('_',' ')} {offset !== 0 && (offset>0?'+':'')+offset.toFixed(1)+' s'}</span>
       <span>{curve.replaceAll('_',' ')}</span></>}>
     <Tracks duration={duration} asl={asl} offset={offset} curve={curve}/>

@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import type { RendererProps } from './StageRenderer'
 import { getMergedParams } from '../data/parameters'
 import type { ParamMap } from '../types/stylelens'
 import { CinemaScreen, clamp, line, picture, scene, type Context, type View } from './FramingCanvasRenderer'
+import { pickDefaultCinemaScene, type CinemaSceneId } from './cinemaScenes'
 
 interface Camera {
   x: number
@@ -108,23 +110,24 @@ function minimap(c: Context,width: number,height: number,cam: Camera,track: Came
   c.restore()
 }
 
-export function CameraRig25DRenderer({ entry, params, reducedMotion, compareOriginal }: RendererProps) {
+export function CameraRig25DRenderer({ entry, params, reducedMotion, compareOriginal, uiLang }: RendererProps) {
   const p = getMergedParams(entry, compareOriginal ? {} : params)
+  const [sceneId, setSceneId] = useState<CinemaSceneId>(() => pickDefaultCinemaScene(entry.id, p))
   const at = (t: number) => camera(t,p,entry.id === 'cam_14')
   const track = Array.from({length: 61},(_,i) => at(i/60))
   const velocity = Number(p.rigSpeed)
   const shutter = clamp((Number(p.shutterAngleDeg)-180)/180)
   const locked = p.rigMovement === 'static_locked'
-  return <CinemaScreen label={entry.nameZh} duration={6/velocity} reducedMotion={reducedMotion || locked}
+  return <CinemaScreen label={uiLang === 'en' ? entry.nameEn : entry.nameZh} sceneId={sceneId} onSceneChange={setSceneId} uiLang={uiLang} duration={6/velocity} reducedMotion={reducedMotion || locked}
     draw={(c,width,height,t) => {
       const cam = at(t)
       picture(c,width,height,p,(w,h) => {
-        scene(c,w,h,p,cam.view)
+        scene(c,w,h,p,{ ...cam.view, sceneId })
         if (shutter && !locked && t > 0) {
           c.save()
           for (const step of [2,1]) {
             c.globalAlpha = shutter*(step === 1 ? .27 : .14)
-            scene(c,w,h,p,at(Math.max(0,t-step*.008*velocity)).view)
+            scene(c,w,h,p,{ ...at(Math.max(0,t-step*.008*velocity)).view, sceneId })
           }
           c.restore()
         }

@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Search, Star, Layers, Sparkles, Film, X } from 'lucide-react';
 import type { CategoryId, DomainKind, StyleEntry } from '../types/stylelens';
 import { CATEGORIES } from '../data/categories';
+import { UI_TEXT, type UiLang } from '../i18n/uiText';
 
 interface CatalogSidebarProps {
   entries: StyleEntry[];
@@ -19,6 +20,7 @@ interface CatalogSidebarProps {
   onToggleFavorite: (id: string) => void;
   stackIds: string[];
   onToggleStack: (id: string) => void;
+  uiLang: UiLang;
 }
 
 export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
@@ -37,7 +39,11 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
   onToggleFavorite,
   stackIds,
   onToggleStack,
+  uiLang,
 }) => {
+  const t = UI_TEXT[uiLang];
+  const isEn = uiLang === 'en';
+
   const countsByCategory = useMemo(() => {
     const map: Record<string, number> = {};
     for (const e of entries) map[e.category] = (map[e.category] || 0) + 1;
@@ -61,14 +67,15 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
         e.nameEn.toLowerCase().includes(q) ||
         e.id.toLowerCase().includes(q) ||
         e.summaryZh.toLowerCase().includes(q) ||
+        e.promptCoreEn.toLowerCase().includes(q) ||
         e.aliases.some((a) => a.toLowerCase().includes(q)) ||
-        e.traits.some((t) => t.toLowerCase().includes(q))
+        e.traits.some((tr) => tr.toLowerCase().includes(q))
       );
     });
   }, [entries, domainFilter, categoryFilter, onlyFavorites, favorites, search]);
 
   return (
-    <aside className="sl-sidebar" aria-label="設計風格與鏡頭百科目錄">
+    <aside className="sl-sidebar" aria-label={isEn ? 'Style & Cinema Catalog' : '設計風格與鏡頭百科目錄'}>
       <div className="sl-sidebar-top">
         <div className="sl-search-box">
           <Search size={15} className="sl-muted-icon" aria-hidden="true" />
@@ -76,22 +83,22 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
             type="search"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="搜風格／行內叫法（如 Squircle、流光、大頭、甩鏡）"
-            aria-label="搜尋設計風格或鏡頭語言"
+            placeholder={t.searchPlaceholder}
+            aria-label={isEn ? 'Search styles or shots' : '搜尋設計風格或鏡頭語言'}
           />
           {search && (
             <button
               type="button"
               className="sl-icon-btn-xs"
               onClick={() => onSearchChange('')}
-              aria-label="清除搜尋"
+              aria-label={isEn ? 'Clear search' : '清除搜尋'}
             >
               <X size={13} />
             </button>
           )}
         </div>
 
-        <div className="sl-domain-tabs" role="tablist" aria-label="領域篩選">
+        <div className="sl-domain-tabs" role="tablist" aria-label={isEn ? 'Domain filter' : '領域篩選'}>
           <button
             type="button"
             role="tab"
@@ -99,7 +106,7 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
             className={domainFilter === 'all' ? 'active' : ''}
             onClick={() => { onDomainChange('all'); onCategoryChange('all'); }}
           >
-            全部 <span className="tabular">{entries.length}</span>
+            {t.tabAll} <span className="tabular">{entries.length}</span>
           </button>
           <button
             type="button"
@@ -108,7 +115,7 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
             className={domainFilter === 'ui' ? 'active' : ''}
             onClick={() => { onDomainChange('ui'); onCategoryChange('all'); }}
           >
-            <Sparkles size={13} /> UI・光學
+            <Sparkles size={13} /> {t.tabUi}
           </button>
           <button
             type="button"
@@ -117,7 +124,7 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
             className={domainFilter === 'cinema' ? 'active' : ''}
             onClick={() => { onDomainChange('cinema'); onCategoryChange('all'); }}
           >
-            <Film size={13} /> 影視・鏡頭
+            <Film size={13} /> {t.tabCinema}
           </button>
         </div>
 
@@ -127,14 +134,14 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
             className={`sl-chip ${categoryFilter === 'all' && !onlyFavorites ? 'active' : ''}`}
             onClick={() => { onCategoryChange('all'); if (onlyFavorites) onToggleOnlyFavorites(); }}
           >
-            全部類別
+            {t.allCategories}
           </button>
           <button
             type="button"
             className={`sl-chip ${onlyFavorites ? 'active' : ''}`}
             onClick={onToggleOnlyFavorites}
           >
-            <Star size={12} /> 收藏 <span className="tabular">{favorites.length}</span>
+            <Star size={12} /> {t.favorites} <span className="tabular">{favorites.length}</span>
           </button>
           {filteredCategories.map((cat) => (
             <button
@@ -143,26 +150,24 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
               className={`sl-chip ${categoryFilter === cat.id ? 'active' : ''}`}
               onClick={() => onCategoryChange(categoryFilter === cat.id ? 'all' : cat.id)}
             >
-              {cat.shortZh} <span className="tabular">{countsByCategory[cat.id] || 0}</span>
+              {isEn ? cat.nameEn.split(',')[0] : cat.shortZh} <span className="tabular">{countsByCategory[cat.id] || 0}</span>
             </button>
           ))}
         </div>
       </div>
 
       <div className="sl-list-meta">
-        <span>顯示 <strong className="tabular">{filteredEntries.length}</strong> / <span className="tabular">{entries.length}</span> 條</span>
+        <span>{t.showing} <strong className="tabular">{filteredEntries.length}</strong> / <span className="tabular">{entries.length}</span> {t.entriesUnit}</span>
         {stackIds.length > 0 && (
           <span className="sl-stack-pill">
-            <Layers size={12} /> 配方已疊 {stackIds.length}/4
+            <Layers size={12} /> {t.stackBadge} {stackIds.length}/4
           </span>
         )}
       </div>
 
-      <div className="sl-entry-list" role="listbox" aria-label="百科條目清單">
+      <div className="sl-entry-list" role="listbox" aria-label={isEn ? 'Catalog entries' : '百科條目清單'}>
         {filteredEntries.length === 0 ? (
-          <div className="sl-empty-state">
-            找不到符合「{search}」的條目。試下搜「液態玻璃」、「圓角」、「希區考克」、「J-Cut」或「王家衛」。
-          </div>
+          <div className="sl-empty-state">{t.emptySearch}</div>
         ) : (
           filteredEntries.map((entry) => {
             const active = entry.id === selectedId;
@@ -180,22 +185,20 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
               >
                 <div className="sl-entry-row-main">
                   <div className="sl-entry-title-line">
-                    <span className="sl-entry-zh">{entry.nameZh}</span>
+                    <span className="sl-entry-zh">{isEn ? entry.nameEn : entry.nameZh}</span>
                     <span className={`sl-tier-tag ${entry.tier}`}>{entry.tier === 'free' ? 'FREE' : 'PRO'}</span>
                   </div>
-                  <div className="sl-entry-en">{entry.nameEn}</div>
+                  <div className="sl-entry-en">{isEn ? entry.nameZh : entry.nameEn}</div>
                   {entry.aliases.length > 0 && (
-                    <div className="sl-entry-aliases">
-                      {entry.aliases.slice(0, 3).join(' · ')}
-                    </div>
+                    <div className="sl-entry-aliases">{entry.aliases.slice(0, 3).join(' · ')}</div>
                   )}
                 </div>
                 <div className="sl-entry-row-actions" onClick={(e) => e.stopPropagation()}>
                   <button
                     type="button"
                     className={`sl-mini-act ${inStack ? 'active' : ''}`}
-                    title={inStack ? '從組合配方移除' : '加入組合配方（最多疊加 4 個）'}
-                    aria-label={inStack ? '從組合配方移除' : '加入組合配方'}
+                    title={isEn ? (inStack ? 'Remove from Stack' : 'Add to Prompt Stack') : (inStack ? '從組合配方移除' : '加入組合配方')}
+                    aria-label={isEn ? 'Toggle stack' : '切換組合配方'}
                     onClick={() => onToggleStack(entry.id)}
                   >
                     <Layers size={13} />
@@ -203,8 +206,8 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
                   <button
                     type="button"
                     className={`sl-mini-act ${isFav ? 'fav' : ''}`}
-                    title={isFav ? '取消收藏' : '收藏'}
-                    aria-label={isFav ? '取消收藏' : '收藏'}
+                    title={isEn ? (isFav ? 'Remove favorite' : 'Favorite') : (isFav ? '取消收藏' : '收藏')}
+                    aria-label={isEn ? 'Toggle favorite' : '切換收藏'}
                     onClick={() => onToggleFavorite(entry.id)}
                   >
                     <Star size={13} fill={isFav ? 'currentColor' : 'none'} />

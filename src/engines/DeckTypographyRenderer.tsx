@@ -5,9 +5,9 @@ import { Artboard, specimen } from './WebSandboxRenderer'
 
 const layouts = ['Slide', 'Editorial', 'Poster'] as const
 
-export function DeckTypographyRenderer({ entry, params, reducedMotion, compareOriginal }: RendererProps) {
+export function DeckTypographyRenderer({ entry, params, reducedMotion, compareOriginal, uiLang }: RendererProps) {
   const p = getMergedParams(entry, compareOriginal ? {} : params)
-  const { lang, text, base, ratio, weight, leading, ink, ground, surface, accent, fontFamily, muted } = specimen(p)
+  const { lang, text, base, ratio, weight, leading, ink, ground, surface, accent, fontFamily, muted } = specimen(p, uiLang)
   const [layout, setLayout] = useState<typeof layouts[number]>(
     /poster/i.test(entry.nameEn) ? 'Poster' : /editorial|serif/i.test(entry.nameEn) ? 'Editorial' : 'Slide')
   const id = useId().replace(/:/g, '')

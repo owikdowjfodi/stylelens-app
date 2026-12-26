@@ -10,6 +10,7 @@ import {
   Sparkles,
   X,
   PauseCircle,
+  Languages,
 } from 'lucide-react';
 import type {
   CategoryId,
@@ -30,11 +31,15 @@ import { InspectorPanel } from './components/InspectorPanel';
 import { PrivacyModal } from './components/PrivacyModal';
 import { RecipesModal } from './components/RecipesModal';
 import { useLocalStore } from './hooks/useLocalStore';
+import { UI_TEXT } from './i18n/uiText';
 
 export function App() {
   const store = useLocalStore();
+  const uiLang = store.uiLang;
+  const isEn = uiLang === 'en';
+  const t = UI_TEXT[uiLang];
 
-  const [selectedId, setSelectedId] = useState<string>('mat_01'); // Flagship: Apple Liquid Glass
+  const [selectedId, setSelectedId] = useState<string>('mat_01');
   const [search, setSearch] = useState('');
   const [domainFilter, setDomainFilter] = useState<'all' | DomainKind>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | CategoryId>('all');
@@ -58,18 +63,25 @@ export function App() {
   const baseParams = useMemo(() => getMergedParams(entry, {}), [entry]);
   const mergedParams = useMemo(() => getMergedParams(entry, overrides), [entry, overrides]);
 
-  // Keep export format aligned with active entry domain
   useEffect(() => {
     const uiFormats: ExportFormat[] = [
       'prompt_bilingual', 'prompt_en', 'prompt_zh', 'css_tokens', 'tailwind_v4', 'swiftui', 'compose_agsl',
     ];
     const cinemaFormats: ExportFormat[] = ['veo', 'sora', 'runway', 'kling', 'midjourney', 'shot_list'];
     if (entry.domain === 'ui' && !uiFormats.includes(format)) {
-      setFormat('prompt_bilingual');
+      setFormat(isEn ? 'prompt_en' : 'prompt_bilingual');
     } else if (entry.domain === 'cinema' && !cinemaFormats.includes(format)) {
       setFormat('veo');
     }
-  }, [entry.domain, format]);
+  }, [entry.domain, format, isEn]);
+
+  const toggleLanguage = useCallback(() => {
+    const next = uiLang === 'zh' ? 'en' : 'zh';
+    store.setUiLang(next);
+    if (entry.domain === 'ui') {
+      setFormat(next === 'en' ? 'prompt_en' : 'prompt_bilingual');
+    }
+  }, [uiLang, store, entry.domain]);
 
   const selectEntry = useCallback((next: StyleEntry) => {
     setSelectedId(next.id);
@@ -139,16 +151,17 @@ export function App() {
 
   const handleSaveRecipe = useCallback(() => {
     const ids = stackEntries.length > 0 ? stackEntries.map((e) => e.id) : [entry.id];
+    const label = isEn ? entry.nameEn : entry.nameZh;
     const recipe: SavedRecipe = {
       id: `rec_${Date.now()}`,
-      name: stackEntries.length > 1 ? `組合配方：${entry.nameZh} 等 ${stackEntries.length} 項` : entry.nameZh,
+      name: stackEntries.length > 1 ? `${label} +${stackEntries.length - 1}` : label,
       createdAt: Date.now(),
       entryIds: ids,
       params: overrides,
       format,
     };
     store.saveRecipe(recipe);
-  }, [entry, stackEntries, overrides, format, store]);
+  }, [entry, stackEntries, overrides, format, store, isEn]);
 
   const handleLoadRecipe = useCallback(
     (recipe: SavedRecipe) => {
@@ -166,27 +179,19 @@ export function App() {
     [store]
   );
 
-  const flagshipShortcuts: { id: string; label: string }[] = [
-    { id: 'mat_01', label: 'Liquid Glass' },
-    { id: 'geo_01', label: 'Squircle 圓角' },
-    { id: 'lfx_01', label: '流光邊框' },
-    { id: 'cam_07', label: 'Dolly Zoom' },
-    { id: 'cin_01', label: 'J-Cut 剪接' },
-  ];
-
   return (
     <div className="sl-app">
       <header className="sl-topbar">
         <div className="sl-brand">
           <div className="sl-brand-mark" aria-hidden="true">SL</div>
           <div className="sl-brand-text">
-            <strong>StyleLens 工作台</strong>
-            <span>255 條全離線設計・光學・鏡頭百科與 AI Prompt 編譯器</span>
+            <strong>{t.brandTitle}</strong>
+            <span>{t.brandSub}</span>
           </div>
         </div>
 
         <div className="sl-topbar-actions">
-          {flagshipShortcuts.map((s) => (
+          {t.shortcuts.map((s) => (
             <button
               key={s.id}
               type="button"
@@ -199,29 +204,38 @@ export function App() {
 
           <button
             type="button"
+            className="sl-pill-btn primary"
+            onClick={toggleLanguage}
+            aria-label={isEn ? 'Switch to Traditional Chinese' : '切換全英文版本'}
+            title={isEn ? 'Switch entire app & previews to Traditional Chinese' : '一鍵將全站及網站設計例圖切換為英文'}
+          >
+            <Languages size={14} /> {t.langSwitch}
+          </button>
+
+          <button
+            type="button"
             className="sl-pill-btn"
             onClick={() => setRecipesOpen(true)}
           >
-            <Bookmark size={14} /> 配方 <span className="tabular">{store.recipes.length}</span>
+            <Bookmark size={14} /> {t.recipes} <span className="tabular">{store.recipes.length}</span>
           </button>
 
           <button
             type="button"
             className={`sl-pill-btn ${reducedMotion ? 'ok' : ''}`}
             onClick={() => setReducedMotion((v) => !v)}
-            title="切換減少動態效果模式"
           >
-            <PauseCircle size={14} /> {reducedMotion ? '靜態模式' : '動態 60fps'}
+            <PauseCircle size={14} /> {reducedMotion ? t.motionStatic : t.motionLive}
           </button>
 
           <button
             type="button"
             className="sl-pill-btn"
             onClick={() => store.setTheme(store.theme === 'dark' ? 'light' : 'dark')}
-            aria-label="切換深淺色主題"
+            aria-label={isEn ? 'Toggle theme' : '切換深淺色主題'}
           >
             {store.theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-            {store.theme === 'dark' ? '淺色' : '石墨深色'}
+            {store.theme === 'dark' ? t.themeLight : t.themeDark}
           </button>
 
           <button
@@ -229,7 +243,7 @@ export function App() {
             className="sl-pill-btn ok"
             onClick={() => setPrivacyOpen(true)}
           >
-            <ShieldCheck size={14} /> 0 權限離線
+            <ShieldCheck size={14} /> {t.privacyBadge}
           </button>
         </div>
       </header>
@@ -251,16 +265,17 @@ export function App() {
           onToggleFavorite={store.toggleFavorite}
           stackIds={store.stackIds}
           onToggleStack={store.toggleStack}
+          uiLang={uiLang}
         />
 
-        <section className="sl-center" aria-label="即時互動預覽舞台">
+        <section className="sl-center" aria-label={isEn ? 'Interactive live preview stage' : '即時互動預覽舞台'}>
           <div className="sl-stage-header">
             <div className="sl-stage-title">
-              <h1>{entry.nameZh}</h1>
+              <h1>{isEn ? entry.nameEn : entry.nameZh}</h1>
               <div className="sl-stage-sub">
-                <span>{entry.nameEn}</span>
+                <span>{isEn ? entry.nameZh : entry.nameEn}</span>
                 <span>·</span>
-                <span>{categoryMeta?.nameZh}</span>
+                <span>{isEn ? categoryMeta?.nameEn : categoryMeta?.nameZh}</span>
                 <span>·</span>
                 <span className="mono">{entry.id}</span>
               </div>
@@ -272,9 +287,8 @@ export function App() {
                 className={`sl-pill-btn ${compareOriginal ? 'primary' : ''}`}
                 aria-pressed={compareOriginal}
                 onClick={() => setCompareOriginal((v) => !v)}
-                title="切換對比原始預設效果"
               >
-                <Eye size={14} /> {compareOriginal ? '顯示原始預設' : '對比原狀'}
+                <Eye size={14} /> {compareOriginal ? t.showingOriginal : t.compareOriginal}
               </button>
 
               {entry.domain === 'ui' ? (
@@ -283,7 +297,7 @@ export function App() {
                   className={`sl-pill-btn ${mergedParams.xrayOverlay ? 'primary' : ''}`}
                   onClick={() => handleChangeParam('xrayOverlay', !mergedParams.xrayOverlay)}
                 >
-                  <Scan size={14} /> X-Ray 拆解線
+                  <Scan size={14} /> {t.xray}
                 </button>
               ) : (
                 <button
@@ -291,7 +305,7 @@ export function App() {
                   className={`sl-pill-btn ${mergedParams.safeZoneOverlay ? 'primary' : ''}`}
                   onClick={() => handleChangeParam('safeZoneOverlay', !mergedParams.safeZoneOverlay)}
                 >
-                  <Scan size={14} /> 安全框線
+                  <Scan size={14} /> {t.safeZone}
                 </button>
               )}
             </div>
@@ -300,33 +314,32 @@ export function App() {
           {stackEntries.length > 0 && (
             <div className="sl-card" style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <span className="sl-stack-pill"><Layers size={12} /> 複合 Prompt Stack</span>
+                <span className="sl-stack-pill"><Layers size={12} /> {t.stackTitle}</span>
                 {stackEntries.map((se) => (
                   <button
                     key={se.id}
                     type="button"
                     className="sl-chip active"
                     onClick={() => store.toggleStack(se.id)}
-                    title="點擊移除"
                   >
-                    {se.nameZh} <X size={11} />
+                    {isEn ? se.nameEn : se.nameZh} <X size={11} />
                   </button>
                 ))}
               </div>
-              <button type="button" className="sl-chip" onClick={store.clearStack}>清空配方</button>
+              <button type="button" className="sl-chip" onClick={store.clearStack}>{t.clearStack}</button>
             </div>
           )}
 
           <div className="sl-stage-shell">
             <div className="sl-stage-toolbar">
               <div className="sl-preset-bar">
-                <span className="sl-label-muted">快捷預設：</span>
+                <span className="sl-label-muted">{t.quickPresets}</span>
                 <button
                   type="button"
                   className={`sl-chip ${Object.keys(overrides).length === 0 ? 'active' : ''}`}
                   onClick={handleResetAll}
                 >
-                  標準預設
+                  {t.defaultPreset}
                 </button>
                 {(entry.presets || []).map((preset) => (
                   <button
@@ -335,7 +348,7 @@ export function App() {
                     className="sl-chip"
                     onClick={() => handleBatchChange(preset.params)}
                   >
-                    {preset.nameZh}
+                    {isEn ? preset.nameEn : preset.nameZh}
                   </button>
                 ))}
               </div>
@@ -348,6 +361,7 @@ export function App() {
                 params={compareOriginal ? baseParams : mergedParams}
                 reducedMotion={reducedMotion}
                 compareOriginal={compareOriginal}
+                uiLang={uiLang}
               />
             </div>
           </div>
@@ -356,6 +370,7 @@ export function App() {
             entry={entry}
             allEntriesById={ENTRY_BY_ID}
             onSelectEntry={selectEntry}
+            uiLang={uiLang}
           />
         </section>
 
@@ -376,6 +391,7 @@ export function App() {
           format={format}
           onFormatChange={setFormat}
           onSaveRecipe={handleSaveRecipe}
+          uiLang={uiLang}
         />
       </main>
 
@@ -385,6 +401,7 @@ export function App() {
         favoritesCount={store.favorites.length}
         recipesCount={store.recipes.length}
         onClearAll={store.clearAllLocalData}
+        uiLang={uiLang}
       />
 
       <RecipesModal
@@ -394,6 +411,7 @@ export function App() {
         entriesById={ENTRY_BY_ID}
         onLoadRecipe={handleLoadRecipe}
         onDeleteRecipe={store.deleteRecipe}
+        uiLang={uiLang}
       />
     </div>
   );

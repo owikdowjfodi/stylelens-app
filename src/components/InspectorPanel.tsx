@@ -19,24 +19,25 @@ import type {
 } from '../types/stylelens';
 import { PARAM_GROUPS, PARAMETER_SPECS } from '../data/parameters';
 import { compileOutput } from '../compiler/promptCompiler';
+import { UI_TEXT, type UiLang } from '../i18n/uiText';
 
-const UI_FORMATS: { value: ExportFormat; label: string }[] = [
-  { value: 'prompt_bilingual', label: 'AI Prompt（中英雙語）' },
-  { value: 'prompt_en', label: 'AI Prompt（純英文高精度）' },
-  { value: 'prompt_zh', label: 'AI Prompt（繁體中文）' },
-  { value: 'css_tokens', label: 'CSS Tokens & Styles' },
-  { value: 'tailwind_v4', label: 'Tailwind CSS v4' },
-  { value: 'swiftui', label: 'SwiftUI（iOS / visionOS）' },
-  { value: 'compose_agsl', label: 'Jetpack Compose + AGSL' },
+const UI_FORMATS: { value: ExportFormat; zh: string; en: string }[] = [
+  { value: 'prompt_bilingual', zh: 'AI Prompt（中英雙語）', en: 'AI Prompt (Bilingual)' },
+  { value: 'prompt_en', zh: 'AI Prompt（純英文高精度）', en: 'AI Prompt (English)' },
+  { value: 'prompt_zh', zh: 'AI Prompt（繁體中文）', en: 'AI Prompt (Traditional Chinese)' },
+  { value: 'css_tokens', zh: 'CSS Tokens & Styles', en: 'CSS Tokens & Styles' },
+  { value: 'tailwind_v4', zh: 'Tailwind CSS v4', en: 'Tailwind CSS v4' },
+  { value: 'swiftui', zh: 'SwiftUI（iOS / visionOS）', en: 'SwiftUI (iOS / visionOS)' },
+  { value: 'compose_agsl', zh: 'Jetpack Compose + AGSL', en: 'Jetpack Compose + AGSL' },
 ];
 
-const CINEMA_FORMATS: { value: ExportFormat; label: string }[] = [
-  { value: 'veo', label: 'Google Veo（電影敘事）' },
-  { value: 'sora', label: 'Sora（物理時序）' },
-  { value: 'runway', label: 'Runway Gen-3 / Gen-4' },
-  { value: 'kling', label: 'Kling 可靈（中英＋Negative）' },
-  { value: 'midjourney', label: 'Midjourney（靜態關鍵幀）' },
-  { value: 'shot_list', label: '實拍分鏡表（Shot List）' },
+const CINEMA_FORMATS: { value: ExportFormat; zh: string; en: string }[] = [
+  { value: 'veo', zh: 'Google Veo（電影敘事）', en: 'Google Veo (Cinematic Narrative)' },
+  { value: 'sora', zh: 'Sora（物理時序）', en: 'Sora (Physics Timeline)' },
+  { value: 'runway', zh: 'Runway Gen-3 / Gen-4', en: 'Runway Gen-3 / Gen-4' },
+  { value: 'kling', zh: 'Kling 可靈（中英＋Negative）', en: 'Kling (Prompt + Negative)' },
+  { value: 'midjourney', zh: 'Midjourney（靜態關鍵幀）', en: 'Midjourney (Still Keyframe)' },
+  { value: 'shot_list', zh: '實拍分鏡表（Shot List）', en: 'Production Shot List' },
 ];
 
 const HexColorInput: React.FC<{
@@ -84,6 +85,7 @@ interface InspectorPanelProps {
   format: ExportFormat;
   onFormatChange: (f: ExportFormat) => void;
   onSaveRecipe: (code: string) => void;
+  uiLang: UiLang;
 }
 
 export const InspectorPanel: React.FC<InspectorPanelProps> = ({
@@ -103,7 +105,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   format,
   onFormatChange,
   onSaveRecipe,
+  uiLang,
 }) => {
+  const t = UI_TEXT[uiLang];
+  const isEn = uiLang === 'en';
   const [mode, setMode] = useState<'quick' | 'pro'>('quick');
   const [onlyModified, setOnlyModified] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -240,16 +245,16 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             type="button"
             className={`sl-chip ${onlyModified ? 'active' : ''}`}
             onClick={() => setOnlyModified((v) => !v)}
-            title="只顯示已修改項目"
+            title={isEn ? 'Show edited parameters only' : '只顯示已修改項目'}
           >
-            已改 <span className="tabular">{modifiedKeys.length}</span>
+            {t.modified} <span className="tabular">{modifiedKeys.length}</span>
           </button>
           <button
             type="button"
             className="sl-icon-btn"
             onClick={onResetAll}
-            title="全部重設"
-            aria-label="全部重設"
+            title={isEn ? 'Reset all parameters' : '全部重設'}
+            aria-label={isEn ? 'Reset all parameters' : '全部重設'}
           >
             <RotateCcw size={14} />
           </button>
@@ -257,7 +262,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
       </div>
 
       {mode === 'pro' && !onlyModified && (
-        <div className="sl-group-tabs" role="tablist" aria-label="Pro 參數分組">
+        <div className="sl-group-tabs" role="tablist" aria-label={isEn ? 'Pro parameter groups' : 'Pro 參數分組'}>
           {domainGroups.map((g) => (
             <button
               key={g.id}
@@ -267,7 +272,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               className={`sl-chip ${effectiveGroup === g.id ? 'active' : ''}`}
               onClick={() => setActiveGroup(g.id)}
             >
-              {g.nameZh}
+              {isEn ? g.nameEn : g.nameZh}
             </button>
           ))}
         </div>
@@ -277,7 +282,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         {visibleSpecs.length === 0 ? (
           <div className="sl-empty-state">
             <SlidersHorizontal size={18} style={{ marginBottom: 6, opacity: 0.6 }} />
-            <div>暫時未修改任何參數。拖動滑桿或切換至 Pro 模式探索全量微調！</div>
+            <div>{t.emptyModified}</div>
           </div>
         ) : (
           visibleSpecs.map((spec) => {
@@ -287,7 +292,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               <div key={spec.key} className={`sl-param-row ${isModified ? 'modified' : ''}`}>
                 <div className="sl-param-top">
                   <label className="sl-param-label" htmlFor={`param-${spec.key}`}>
-                    {spec.labelZh}
+                    {isEn ? spec.labelEn : spec.labelZh}
                     <span className={`sl-bind-dot ${spec.binding}`}>{spec.binding}</span>
                   </label>
                   <div className="sl-param-val tabular">
@@ -351,7 +356,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   >
                     {(spec.options || []).map((opt) => (
                       <option key={opt.value} value={opt.value}>
-                        {opt.labelZh} ({opt.labelEn})
+                        {isEn ? opt.labelEn : `${opt.labelZh} (${opt.labelEn})`}
                       </option>
                     ))}
                   </select>
@@ -365,7 +370,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       checked={Boolean(val)}
                       onChange={(e) => onChangeParam(spec.key, e.target.checked)}
                     />
-                    {Boolean(val) ? '已啟用' : '已關閉'}
+                    {Boolean(val) ? t.enabled : t.disabled}
                   </label>
                 )}
 
@@ -386,7 +391,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   </div>
                 )}
 
-                <div className="sl-param-hint">{spec.hintZh}</div>
+                {!isEn && <div className="sl-param-hint">{spec.hintZh}</div>}
               </div>
             );
           })
@@ -399,23 +404,23 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             className="sl-format-select"
             value={format}
             onChange={(e) => onFormatChange(e.target.value as ExportFormat)}
-            aria-label="選擇匯出目標格式"
+            aria-label={isEn ? 'Target export format' : '選擇匯出目標格式'}
           >
             {formatList.map((f) => (
-              <option key={f.value} value={f.value}>{f.label}</option>
+              <option key={f.value} value={f.value}>{isEn ? f.en : f.zh}</option>
             ))}
           </select>
 
           <div className="sl-compiler-actions">
-            <button type="button" className="sl-pill-btn" onClick={handleSave} title="儲存至本機配方">
-              <BookmarkPlus size={14} /> {savedFlash ? '已存' : '存配方'}
+            <button type="button" className="sl-pill-btn" onClick={handleSave} title={isEn ? 'Save recipe locally' : '儲存至本機配方'}>
+              <BookmarkPlus size={14} /> {savedFlash ? t.saved : t.saveRecipe}
             </button>
-            <button type="button" className="sl-pill-btn" onClick={handleShare} title="透過系統分享">
+            <button type="button" className="sl-pill-btn" onClick={handleShare} title={isEn ? 'Share via system sheet' : '透過系統分享'}>
               <Share2 size={14} />
             </button>
             <button type="button" className="sl-pill-btn primary" onClick={handleCopy}>
               {copied ? <Check size={14} /> : <Copy size={14} />}
-              {copied ? '已複製' : '複製指令'}
+              {copied ? t.copiedBtn : t.copyBtn}
             </button>
           </div>
         </div>
