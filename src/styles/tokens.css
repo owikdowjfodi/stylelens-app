@@ -1,0 +1,68 @@
+@property --beam-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+:root,
+[data-theme='dark'] {
+  --bg-ground: #121212;
+  --bg-stage: #131313;
+  --bg-surface: #181818;
+  --bg-hover: #1c1c1c;
+  --bg-raised: #2a2a2a;
+  --bg-scrim: rgba(10, 10, 10, 0.72);
+
+  --ink-primary: #f4f4f5;
+  --ink-secondary: #a1a1aa;
+  --ink-muted: #71717a;
+
+  --line-subtle: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+
+  --accent: #0a84ff;
+  --accent-soft: rgba(10, 132, 255, 0.16);
+  --accent-ink: #ffffff;
+  --ok: #30d158;
+  --warn: #ffd60a;
+  --danger: #ff453a;
+
+  --r-outer: 20px;
+  --r-mid: 14px;
+  --r-inner: 10px;
+  --r-pill: 9999px;
+
+  --ease-craft: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 150ms;
+  --t-mid: 250ms;
+  --t-slow: 350ms;
+
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang HK', 'Noto Sans HK', 'Microsoft JhengHei', sans-serif;
+  --font-serif: 'Georgia', 'Songti TC', 'Noto Serif TC', serif;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+}
+
+[data-theme='light'] {
+  --bg-ground: #fdfdfd;
+  --bg-stage: #f9f9f9;
+  --bg-surface: #ffffff;
+  --bg-hover: #fcfcfc;
+  --bg-raised: #f1f1f1;
+  --bg-scrim: rgba(248, 248, 250, 0.78);
+
+  --ink-primary: #141416;
+  --ink-secondary: #52525b;
+  --ink-muted: #71717a;
+
+  --line-subtle: rgba(0, 0, 0, 0.08);
+  --line-strong: rgba(0, 0, 0, 0.16);
+  --inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  --accent: #0066dc;
+  --accent-soft: rgba(0, 102, 220, 0.12);
+  --accent-ink: #ffffff;
+  --ok: #1d9a42;
+  --warn: #b45309;
+  --danger: #dc2626;
+}

@@ -1,0 +1,45 @@
+name: Build Play Store Android AAB (Zero Cost)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-aab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install & Build Web Bundle
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm run validate:catalog
+          npm run build
+
+      - name: Add Capacitor Android & Apply Privacy-First Manifest
+        run: |
+          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          npx cap add android
+          npx cap sync android
+          mkdir -p android/app/src/main/res/xml
+          cp android-template/data_extraction_rules.xml android/app/src/main/res/xml/data_extraction_rules.xml
+          cp android-template/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+
+      - name: Assemble Release AAB
+        working-directory: android
+        run: ./gradlew bundleRelease
+
+      - name: Upload AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: stylelens-release-aab
+          path: android/app/build/outputs/bundle/release/*.aab
