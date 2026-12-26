@@ -185,6 +185,88 @@
   box-shadow: var(--inset-highlight);
 }
 
+/* 3-Pillar Grid Switcher (All / Web / App & Icons / Cinema) */
+.sl-pillar-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.sl-pillar-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: var(--r-inner);
+  border: 1px solid var(--line-subtle);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background var(--t-fast) var(--ease-craft), border-color var(--t-fast), color var(--t-fast);
+}
+
+.sl-pillar-tab span {
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sl-pillar-tab strong {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--bg-raised);
+  color: var(--ink-secondary);
+}
+
+.sl-pillar-tab:hover {
+  background: var(--bg-hover);
+  border-color: var(--line-strong);
+  color: var(--ink-primary);
+}
+
+.sl-pillar-tab.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--ink-primary);
+  box-shadow: var(--inset-highlight);
+}
+
+.sl-pillar-tab.active strong {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.sl-cart-meta-btn {
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  cursor: pointer;
+}
+
+.sl-cart-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0a84ff;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.sl-mini-act.in-cart {
+  color: var(--ok);
+  background: rgba(48, 209, 88, 0.16);
+  border-color: rgba(48, 209, 88, 0.35);
+}
+
 .sl-cat-strip {
   display: flex;
   gap: 6px;

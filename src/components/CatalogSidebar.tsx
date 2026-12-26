@@ -1,7 +1,17 @@
 import React, { useMemo } from 'react';
-import { Search, Star, Layers, Sparkles, Film, X } from 'lucide-react';
-import type { CategoryId, DomainKind, StyleEntry } from '../types/stylelens';
-import { CATEGORIES } from '../data/categories';
+import {
+  Search,
+  Star,
+  Globe,
+  Smartphone,
+  Film,
+  X,
+  ShoppingCart,
+  Check,
+  Plus,
+} from 'lucide-react';
+import type { CategoryId, PillarId, StyleEntry } from '../types/stylelens';
+import { CATEGORIES, CATEGORY_MAP } from '../data/categories';
 import { UI_TEXT, type UiLang } from '../i18n/uiText';
 
 interface CatalogSidebarProps {
@@ -10,16 +20,17 @@ interface CatalogSidebarProps {
   onSelect: (entry: StyleEntry) => void;
   search: string;
   onSearchChange: (q: string) => void;
-  domainFilter: 'all' | DomainKind;
-  onDomainChange: (d: 'all' | DomainKind) => void;
+  pillarFilter: 'all' | PillarId;
+  onPillarChange: (p: 'all' | PillarId) => void;
   categoryFilter: 'all' | CategoryId;
   onCategoryChange: (c: 'all' | CategoryId) => void;
   onlyFavorites: boolean;
   onToggleOnlyFavorites: () => void;
   favorites: string[];
   onToggleFavorite: (id: string) => void;
-  stackIds: string[];
-  onToggleStack: (id: string) => void;
+  cartIds: string[];
+  onToggleCartItem: (entry: StyleEntry) => void;
+  onOpenCart: () => void;
   uiLang: UiLang;
 }
 
@@ -29,36 +40,43 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
   onSelect,
   search,
   onSearchChange,
-  domainFilter,
-  onDomainChange,
+  pillarFilter,
+  onPillarChange,
   categoryFilter,
   onCategoryChange,
   onlyFavorites,
   onToggleOnlyFavorites,
   favorites,
   onToggleFavorite,
-  stackIds,
-  onToggleStack,
+  cartIds,
+  onToggleCartItem,
+  onOpenCart,
   uiLang,
 }) => {
   const t = UI_TEXT[uiLang];
   const isEn = uiLang === 'en';
 
-  const countsByCategory = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const e of entries) map[e.category] = (map[e.category] || 0) + 1;
-    return map;
+  const { countsByCategory, countsByPillar } = useMemo(() => {
+    const catMap: Record<string, number> = {};
+    const pilMap: Record<PillarId, number> = { web: 0, app_craft: 0, cinema: 0 };
+    for (const e of entries) {
+      catMap[e.category] = (catMap[e.category] || 0) + 1;
+      const pil = CATEGORY_MAP[e.category]?.pillar;
+      if (pil) pilMap[pil]++;
+    }
+    return { countsByCategory: catMap, countsByPillar: pilMap };
   }, [entries]);
 
   const filteredCategories = useMemo(
-    () => (domainFilter === 'all' ? CATEGORIES : CATEGORIES.filter((c) => c.domain === domainFilter)),
-    [domainFilter]
+    () => (pillarFilter === 'all' ? CATEGORIES : CATEGORIES.filter((c) => c.pillar === pillarFilter)),
+    [pillarFilter]
   );
 
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
     return entries.filter((e) => {
-      if (domainFilter !== 'all' && e.domain !== domainFilter) return false;
+      const pil = CATEGORY_MAP[e.category]?.pillar;
+      if (pillarFilter !== 'all' && pil !== pillarFilter) return false;
       if (categoryFilter !== 'all' && e.category !== categoryFilter) return false;
       if (onlyFavorites && !favorites.includes(e.id)) return false;
       if (!q) return true;
@@ -72,10 +90,10 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
         e.traits.some((tr) => tr.toLowerCase().includes(q))
       );
     });
-  }, [entries, domainFilter, categoryFilter, onlyFavorites, favorites, search]);
+  }, [entries, pillarFilter, categoryFilter, onlyFavorites, favorites, search]);
 
   return (
-    <aside className="sl-sidebar" aria-label={isEn ? 'Style & Cinema Catalog' : '設計風格與鏡頭百科目錄'}>
+    <aside className="sl-sidebar" aria-label={isEn ? '3-Pillar Style & Cinema Catalog' : '三大板塊設計風格與鏡頭百科目錄'}>
       <div className="sl-sidebar-top">
         <div className="sl-search-box">
           <Search size={15} className="sl-muted-icon" aria-hidden="true" />
@@ -98,33 +116,50 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
           )}
         </div>
 
-        <div className="sl-domain-tabs" role="tablist" aria-label={isEn ? 'Domain filter' : '領域篩選'}>
+        {/* 3 Major Pillars + All Overview */}
+        <div className="sl-pillar-grid" role="tablist" aria-label={isEn ? '3 Main Pillars' : '三大設計板塊'}>
           <button
             type="button"
             role="tab"
-            aria-selected={domainFilter === 'all'}
-            className={domainFilter === 'all' ? 'active' : ''}
-            onClick={() => { onDomainChange('all'); onCategoryChange('all'); }}
+            aria-selected={pillarFilter === 'all'}
+            className={`sl-pillar-tab ${pillarFilter === 'all' ? 'active' : ''}`}
+            onClick={() => { onPillarChange('all'); onCategoryChange('all'); }}
           >
-            {t.tabAll} <span className="tabular">{entries.length}</span>
+            <span>{t.pillarAll}</span>
+            <strong className="tabular">{entries.length}</strong>
           </button>
           <button
             type="button"
             role="tab"
-            aria-selected={domainFilter === 'ui'}
-            className={domainFilter === 'ui' ? 'active' : ''}
-            onClick={() => { onDomainChange('ui'); onCategoryChange('all'); }}
+            aria-selected={pillarFilter === 'web'}
+            className={`sl-pillar-tab ${pillarFilter === 'web' ? 'active' : ''}`}
+            onClick={() => { onPillarChange('web'); onCategoryChange('all'); }}
           >
-            <Sparkles size={13} /> {t.tabUi}
+            <Globe size={13} />
+            <span>{t.pillarWeb}</span>
+            <strong className="tabular">{countsByPillar.web}</strong>
           </button>
           <button
             type="button"
             role="tab"
-            aria-selected={domainFilter === 'cinema'}
-            className={domainFilter === 'cinema' ? 'active' : ''}
-            onClick={() => { onDomainChange('cinema'); onCategoryChange('all'); }}
+            aria-selected={pillarFilter === 'app_craft'}
+            className={`sl-pillar-tab ${pillarFilter === 'app_craft' ? 'active' : ''}`}
+            onClick={() => { onPillarChange('app_craft'); onCategoryChange('all'); }}
           >
-            <Film size={13} /> {t.tabCinema}
+            <Smartphone size={13} />
+            <span>{t.pillarAppCraft}</span>
+            <strong className="tabular">{countsByPillar.app_craft}</strong>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={pillarFilter === 'cinema'}
+            className={`sl-pillar-tab ${pillarFilter === 'cinema' ? 'active' : ''}`}
+            onClick={() => { onPillarChange('cinema'); onCategoryChange('all'); }}
+          >
+            <Film size={13} />
+            <span>{t.pillarCinema}</span>
+            <strong className="tabular">{countsByPillar.cinema}</strong>
           </button>
         </div>
 
@@ -158,10 +193,14 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
 
       <div className="sl-list-meta">
         <span>{t.showing} <strong className="tabular">{filteredEntries.length}</strong> / <span className="tabular">{entries.length}</span> {t.entriesUnit}</span>
-        {stackIds.length > 0 && (
-          <span className="sl-stack-pill">
-            <Layers size={12} /> {t.stackBadge} {stackIds.length}/4
-          </span>
+        {cartIds.length > 0 && (
+          <button
+            type="button"
+            className="sl-stack-pill sl-cart-meta-btn"
+            onClick={onOpenCart}
+          >
+            <ShoppingCart size={12} /> {t.cartButton} <span className="tabular">{cartIds.length}</span>
+          </button>
         )}
       </div>
 
@@ -172,7 +211,7 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
           filteredEntries.map((entry) => {
             const active = entry.id === selectedId;
             const isFav = favorites.includes(entry.id);
-            const inStack = stackIds.includes(entry.id);
+            const inCart = cartIds.includes(entry.id);
             return (
               <div
                 key={entry.id}
@@ -181,7 +220,10 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
                 tabIndex={0}
                 className={`sl-entry-row ${active ? 'active' : ''}`}
                 onClick={() => onSelect(entry)}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(entry); } }}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(entry); }
+                }}
               >
                 <div className="sl-entry-row-main">
                   <div className="sl-entry-title-line">
@@ -193,15 +235,16 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
                     <div className="sl-entry-aliases">{entry.aliases.slice(0, 3).join(' · ')}</div>
                   )}
                 </div>
-                <div className="sl-entry-row-actions" onClick={(e) => e.stopPropagation()}>
+                <div className="sl-entry-row-actions" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                   <button
                     type="button"
-                    className={`sl-mini-act ${inStack ? 'active' : ''}`}
-                    title={isEn ? (inStack ? 'Remove from Stack' : 'Add to Prompt Stack') : (inStack ? '從組合配方移除' : '加入組合配方')}
-                    aria-label={isEn ? 'Toggle stack' : '切換組合配方'}
-                    onClick={() => onToggleStack(entry.id)}
+                    className={`sl-mini-act ${inCart ? 'in-cart' : ''}`}
+                    title={inCart ? t.inCartBadge : t.addToCart}
+                    aria-label={inCart ? t.inCartBadge : t.addToCart}
+                    aria-pressed={inCart}
+                    onClick={() => onToggleCartItem(entry)}
                   >
-                    <Layers size={13} />
+                    {inCart ? <Check size={13} /> : <Plus size={13} />}
                   </button>
                   <button
                     type="button"

@@ -1,5 +1,15 @@
 export type DomainKind = 'ui' | 'cinema';
 
+export type PillarId = 'web' | 'app_craft' | 'cinema';
+
+export interface CartItem {
+  entryId: string;
+  addedAt: number;
+  customParams: ParamMap;
+}
+
+export type CartExportMode = 'master_bilingual' | 'master_en' | 'master_zh' | 'master_spec_md';
+
 export type CategoryId =
   | 'geometry'     // 1. 幾何造型、圓角與基礎微組件 (25)
   | 'materials'    // 2. Apple 級玻璃、材質與表面光學 (35)
@@ -93,6 +103,7 @@ export interface StyleEntry {
 export interface CategoryMeta {
   id: CategoryId;
   domain: DomainKind;
+  pillar: PillarId;
   nameZh: string;
   nameEn: string;
   shortZh: string;

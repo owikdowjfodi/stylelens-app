@@ -4,25 +4,26 @@ import {
   Sun,
   Moon,
   Bookmark,
-  Layers,
   Eye,
   Scan,
   Sparkles,
-  X,
   PauseCircle,
   Languages,
+  ShoppingCart,
+  Check,
+  Plus,
 } from 'lucide-react';
 import type {
   CategoryId,
-  DomainKind,
   ExportFormat,
   ParamMap,
   ParamValue,
+  PillarId,
   SavedRecipe,
   StyleEntry,
 } from './types/stylelens';
 import { ALL_STYLE_ENTRIES, ENTRY_BY_ID } from './data/catalog';
-import { CATEGORY_MAP } from './data/categories';
+import { CATEGORY_MAP, PILLAR_MAP } from './data/categories';
 import { getMergedParams } from './data/parameters';
 import { StageRenderer } from './engines/StageRenderer';
 import { CatalogSidebar } from './components/CatalogSidebar';
@@ -30,6 +31,7 @@ import { EntryDetailSection } from './components/EntryDetailSection';
 import { InspectorPanel } from './components/InspectorPanel';
 import { PrivacyModal } from './components/PrivacyModal';
 import { RecipesModal } from './components/RecipesModal';
+import { PromptCartDrawer } from './components/PromptCartDrawer';
 import { useLocalStore } from './hooks/useLocalStore';
 import { UI_TEXT } from './i18n/uiText';
 
@@ -41,7 +43,7 @@ export function App() {
 
   const [selectedId, setSelectedId] = useState<string>('mat_01');
   const [search, setSearch] = useState('');
-  const [domainFilter, setDomainFilter] = useState<'all' | DomainKind>('all');
+  const [pillarFilter, setPillarFilter] = useState<'all' | PillarId>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | CategoryId>('all');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
 
@@ -56,12 +58,18 @@ export function App() {
   );
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [recipesOpen, setRecipesOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [cartToast, setCartToast] = useState(false);
 
   const entry: StyleEntry = ENTRY_BY_ID[selectedId] || ALL_STYLE_ENTRIES[0];
   const categoryMeta = CATEGORY_MAP[entry.category];
+  const pillarMeta = categoryMeta ? PILLAR_MAP[categoryMeta.pillar] : undefined;
 
   const baseParams = useMemo(() => getMergedParams(entry, {}), [entry]);
   const mergedParams = useMemo(() => getMergedParams(entry, overrides), [entry, overrides]);
+
+  const cartIds = useMemo(() => store.cart.map((c) => c.entryId), [store.cart]);
+  const currentInCart = cartIds.includes(entry.id);
 
   useEffect(() => {
     const uiFormats: ExportFormat[] = [
@@ -141,27 +149,51 @@ export function App() {
     setOverrides(next);
   }, [future, overrides]);
 
-  const stackEntries = useMemo(
-    () =>
-      store.stackIds
-        .map((id) => ENTRY_BY_ID[id])
-        .filter((e): e is StyleEntry => Boolean(e) && e.domain === entry.domain),
-    [store.stackIds, entry.domain]
+  const handleAddCurrentToCart = useCallback(() => {
+    store.addToCart(entry.id, overrides);
+    setCartToast(true);
+    window.setTimeout(() => setCartToast(false), 1500);
+  }, [store, entry.id, overrides]);
+
+  const handleToggleSidebarCart = useCallback(
+    (target: StyleEntry) => {
+      if (cartIds.includes(target.id)) {
+        store.removeFromCart(target.id);
+      } else {
+        store.addToCart(target.id, target.id === entry.id ? overrides : {});
+      }
+    },
+    [cartIds, store, entry.id, overrides]
   );
 
+  const handleJumpFromCart = useCallback((target: StyleEntry, savedCustomParams: ParamMap) => {
+    setSelectedId(target.id);
+    setOverrides(savedCustomParams);
+    setHistory([]);
+    setFuture([]);
+    setCompareOriginal(false);
+    const targetPillar = CATEGORY_MAP[target.category]?.pillar;
+    if (pillarFilter !== 'all' && targetPillar && pillarFilter !== targetPillar) {
+      setPillarFilter(targetPillar);
+    }
+    setCategoryFilter('all');
+    setSearch('');
+    setOnlyFavorites(false);
+    setCartOpen(false);
+  }, [pillarFilter]);
+
   const handleSaveRecipe = useCallback(() => {
-    const ids = stackEntries.length > 0 ? stackEntries.map((e) => e.id) : [entry.id];
     const label = isEn ? entry.nameEn : entry.nameZh;
     const recipe: SavedRecipe = {
       id: `rec_${Date.now()}`,
-      name: stackEntries.length > 1 ? `${label} +${stackEntries.length - 1}` : label,
+      name: label,
       createdAt: Date.now(),
-      entryIds: ids,
+      entryIds: [entry.id],
       params: overrides,
       format,
     };
     store.saveRecipe(recipe);
-  }, [entry, stackEntries, overrides, format, store, isEn]);
+  }, [entry, overrides, format, store, isEn]);
 
   const handleLoadRecipe = useCallback(
     (recipe: SavedRecipe) => {
@@ -171,7 +203,9 @@ export function App() {
         setSelectedId(first.id);
         setOverrides(recipe.params);
         setFormat(recipe.format);
-        store.replaceStack(validIds.length > 1 ? validIds : []);
+        if (validIds.length > 1) {
+          validIds.forEach((id, idx) => store.addToCart(id, idx === 0 ? recipe.params : {}));
+        }
         setHistory([]);
         setFuture([]);
       }
@@ -205,6 +239,17 @@ export function App() {
           <button
             type="button"
             className="sl-pill-btn primary"
+            onClick={() => setCartOpen(true)}
+            aria-label={isEn ? `Open Prompt Cart (${store.cart.length} items)` : `打開設計打包購物車（已選 ${store.cart.length} 項）`}
+          >
+            <ShoppingCart size={14} />
+            {t.cartButton}
+            <span className="sl-cart-count-badge tabular">{store.cart.length}</span>
+          </button>
+
+          <button
+            type="button"
+            className="sl-pill-btn"
             onClick={toggleLanguage}
             aria-label={isEn ? 'Switch to Traditional Chinese' : '切換全英文版本'}
             title={isEn ? 'Switch entire app & previews to Traditional Chinese' : '一鍵將全站及網站設計例圖切換為英文'}
@@ -255,16 +300,17 @@ export function App() {
           onSelect={selectEntry}
           search={search}
           onSearchChange={setSearch}
-          domainFilter={domainFilter}
-          onDomainChange={setDomainFilter}
+          pillarFilter={pillarFilter}
+          onPillarChange={setPillarFilter}
           categoryFilter={categoryFilter}
           onCategoryChange={setCategoryFilter}
           onlyFavorites={onlyFavorites}
           onToggleOnlyFavorites={() => setOnlyFavorites((v) => !v)}
           favorites={store.favorites}
           onToggleFavorite={store.toggleFavorite}
-          stackIds={store.stackIds}
-          onToggleStack={store.toggleStack}
+          cartIds={cartIds}
+          onToggleCartItem={handleToggleSidebarCart}
+          onOpenCart={() => setCartOpen(true)}
           uiLang={uiLang}
         />
 
@@ -275,13 +321,32 @@ export function App() {
               <div className="sl-stage-sub">
                 <span>{isEn ? entry.nameZh : entry.nameEn}</span>
                 <span>·</span>
-                <span>{isEn ? categoryMeta?.nameEn : categoryMeta?.nameZh}</span>
+                <span>{isEn ? pillarMeta?.shortEn : pillarMeta?.shortZh} / {isEn ? categoryMeta?.nameEn : categoryMeta?.nameZh}</span>
                 <span>·</span>
                 <span className="mono">{entry.id}</span>
               </div>
             </div>
 
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={`sl-pill-btn ${cartToast ? 'ok' : 'primary'}`}
+                onClick={handleAddCurrentToCart}
+              >
+                {cartToast ? <Check size={14} /> : currentInCart ? <ShoppingCart size={14} /> : <Plus size={14} />}
+                {cartToast ? t.addedCartToast : currentInCart ? t.updateInCart : t.addToCart}
+              </button>
+
+              {store.cart.length > 0 && (
+                <button
+                  type="button"
+                  className="sl-pill-btn"
+                  onClick={() => setCartOpen(true)}
+                >
+                  <ShoppingCart size={14} /> {t.openCartPack} ({store.cart.length})
+                </button>
+              )}
+
               <button
                 type="button"
                 className={`sl-pill-btn ${compareOriginal ? 'primary' : ''}`}
@@ -310,25 +375,6 @@ export function App() {
               )}
             </div>
           </div>
-
-          {stackEntries.length > 0 && (
-            <div className="sl-card" style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <span className="sl-stack-pill"><Layers size={12} /> {t.stackTitle}</span>
-                {stackEntries.map((se) => (
-                  <button
-                    key={se.id}
-                    type="button"
-                    className="sl-chip active"
-                    onClick={() => store.toggleStack(se.id)}
-                  >
-                    {isEn ? se.nameEn : se.nameZh} <X size={11} />
-                  </button>
-                ))}
-              </div>
-              <button type="button" className="sl-chip" onClick={store.clearStack}>{t.clearStack}</button>
-            </div>
-          )}
 
           <div className="sl-stage-shell">
             <div className="sl-stage-toolbar">
@@ -376,7 +422,7 @@ export function App() {
 
         <InspectorPanel
           entry={entry}
-          stackEntries={stackEntries}
+          stackEntries={[]}
           mergedParams={mergedParams}
           baseParams={baseParams}
           overrides={overrides}
@@ -394,6 +440,19 @@ export function App() {
           uiLang={uiLang}
         />
       </main>
+
+      <PromptCartDrawer
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        cart={store.cart}
+        entriesById={ENTRY_BY_ID}
+        projectBrief={store.projectBrief}
+        onProjectBriefChange={store.setProjectBrief}
+        onRemoveItem={store.removeFromCart}
+        onClearCart={store.clearCart}
+        onJumpToItem={handleJumpFromCart}
+        uiLang={uiLang}
+      />
 
       <PrivacyModal
         open={privacyOpen}
